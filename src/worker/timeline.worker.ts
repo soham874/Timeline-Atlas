@@ -11,8 +11,8 @@ const post = (msg: WorkerResponse, transfer: Transferable[] = []) => self.postMe
 const progress = (stage: string, value: number) => post({ type: 'progress', stage, progress: value });
 
 let cityIndexPromise: Promise<CityIndex | null> | null = null;
-function loadCityIndex(): Promise<CityIndex | null> {
-  cityIndexPromise ??= fetch(new URL(`${import.meta.env.BASE_URL}cities.tsv`, self.location.origin))
+function loadCityIndex(url: string): Promise<CityIndex | null> {
+  cityIndexPromise ??= fetch(url)
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
     .then((tsv) => CityIndex.fromTsv(tsv))
     .catch((err) => {
@@ -46,7 +46,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   if (e.data.type !== 'process') return;
   const fileReport: ProcessedTimeline['stats']['files'] = [];
   try {
-    const cityIndex = loadCityIndex();
+    const cityIndex = loadCityIndex(e.data.citiesUrl);
     progress('Opening files', 0.01);
     const entries = await expand(e.data.files);
     if (entries.length === 0) {

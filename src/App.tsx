@@ -23,6 +23,9 @@ type Status = 'idle' | 'loading' | 'ready' | 'error';
 type ThemePref = 'system' | Theme;
 
 const EMPTY_FC: FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+/** Resolves a file in public/ against the page URL, so it works under any deploy sub-path. */
+const publicUrl = (file: string) => new URL(`${import.meta.env.BASE_URL}${file}`, document.baseURI).href;
 const THEME_KEY = 'timeline-atlas:theme';
 
 function useSystemTheme(): Theme {
@@ -137,14 +140,14 @@ export default function App() {
       setError(e.message || 'The file could not be processed.');
       worker.terminate();
     };
-    worker.postMessage({ type: 'process', files });
+    worker.postMessage({ type: 'process', files, citiesUrl: publicUrl('cities.tsv') });
   }, []);
 
   const addFiles = useCallback((files: File[]) => process([...filesRef.current, ...files]), [process]);
 
   const loadSample = useCallback(async () => {
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}sample-timeline.json`);
+      const res = await fetch(publicUrl('sample-timeline.json'));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
       process([new File([blob], 'sample-timeline.json', { type: 'application/json' })]);

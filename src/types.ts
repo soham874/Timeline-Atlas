@@ -112,7 +112,7 @@ export interface ProcessedTimeline {
   };
 }
 
-export type WorkerRequest = { type: 'process'; files: File[] };
+export type WorkerRequest = { type: 'process'; files: File[]; citiesUrl: string };
 
 export type WorkerResponse =
   | { type: 'progress'; stage: string; progress: number }
