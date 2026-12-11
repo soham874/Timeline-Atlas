@@ -1049,6 +1049,201 @@ svg {
 }
 
 /* ------------------------------------------------------------------ */
+/* Poster                                                              */
+/* ------------------------------------------------------------------ */
+
+.btn.small {
+  padding: 5px 10px 5px 8px;
+  border-radius: 9px;
+  font-size: 13px;
+  gap: 5px;
+}
+
+.btn.small svg {
+  width: 15px;
+  height: 15px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+
+.poster-dialog {
+  width: min(880px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  overflow: visible;
+}
+
+.poster-dialog::backdrop {
+  background: rgba(8, 10, 16, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.poster-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  background: var(--card-solid);
+}
+
+.poster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 0 20px;
+}
+
+.poster-head h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.poster-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 20px;
+  padding: 14px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.poster-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: min(68vh, 640px);
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--hover);
+}
+
+.poster-preview canvas {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  transition: opacity 0.2s;
+}
+
+.poster-preview canvas.blank {
+  visibility: hidden;
+}
+
+.poster-preview.busy canvas {
+  opacity: 0.35;
+}
+
+.poster-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.poster-status.error {
+  color: var(--text);
+}
+
+.spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.poster-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field > span {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.field input {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--card-solid);
+  color: var(--text);
+}
+
+.field .seg {
+  display: flex;
+}
+
+.field .seg button {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.seg button small {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.poster-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-wrap: pretty;
+}
+
+.poster-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.poster-notice {
+  min-height: 18px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------ */
 /* Small screens: sidebar becomes a bottom sheet                       */
 /* ------------------------------------------------------------------ */
 
@@ -1086,5 +1281,38 @@ svg {
 
   .maplibregl-ctrl-bottom-right {
     bottom: calc(52vh + 8px);
+  }
+
+  .poster-body {
+    grid-template-columns: 1fr;
+    padding: 12px 14px 16px;
+    gap: 16px;
+  }
+
+  .poster-preview {
+    height: 46vh;
+    padding: 10px;
+  }
+
+  /* Keep the actions in reach while the options scroll. */
+  .poster-actions {
+    position: sticky;
+    bottom: -16px;
+    z-index: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 0 -14px -16px;
+    padding: 10px 14px 14px;
+    background: var(--card-solid);
+    border-top: 1px solid var(--border);
+  }
+
+  .poster-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .poster-notice {
+    flex-basis: 100%;
+    min-height: 0;
   }
 }

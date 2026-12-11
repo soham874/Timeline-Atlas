@@ -21,6 +21,7 @@ interface Props {
   onCity: (c: CityStat) => void;
   onAddFiles: (files: File[]) => void;
   onReset: () => void;
+  onPoster: () => void;
   themePref: 'system' | Theme;
   onTheme: () => void;
 }
@@ -72,6 +73,10 @@ export function Sidebar(p: Props) {
           <span>Timeline Atlas</span>
         </div>
         <div className="sb-head-actions">
+          <button className="btn small" onClick={p.onPoster} title="Make a poster of this map to share">
+            <svg viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
+            Share
+          </button>
           <button className="icon-btn" onClick={p.onTheme} title={`Theme: ${p.themePref}`} aria-label="Toggle theme">
             {p.themePref === 'dark' ? (
               <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" /></svg>

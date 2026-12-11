@@ -9,6 +9,7 @@ import {
   type GeoJSONSource,
   type LngLatBoundsLike,
   type MapGeoJSONFeature,
+  type MapOptions,
 } from 'maplibre-gl';
 import type { ExpressionSpecification, FilterSpecification } from '@maplibre/maplibre-gl-style-spec';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -61,6 +62,12 @@ interface Props {
   onModeChange?: (mode: MapMode) => void;
 }
 
+/** What the overlay layers are built from: shared by the live map and poster snapshots. */
+type OverlayOptions = Pick<Props, 'theme' | 'pathsUrl' | 'cities' | 'places' | 'timeFilter' | 'activities' | 'layers'> & {
+  /** Draws routes bolder, since a poster is always seen zoomed out. */
+  poster?: boolean;
+};
+
 const palette = (theme: Theme) => ({
   bg: theme === 'dark' ? '#0e1116' : '#ffffff',
   text: theme === 'dark' ? '#ede9fe' : '#3b0764',
@@ -77,12 +84,13 @@ const LINE_WIDTH: ExpressionSpecification = [
   'interpolate', ['exponential', 1.6], ['zoom'],
   3, 0.7, 9, 1.4, 12, 2.6, 15, 4.5, 18, 9,
 ];
+const POSTER_LINE_WIDTH: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 2, 1.3, 8, 2.4];
 const CASING_WIDTH: ExpressionSpecification = [
   'interpolate', ['exponential', 1.6], ['zoom'],
   11, 2.5, 12, 4.6, 15, 7.5, 18, 13,
 ];
 
-function pathFilter(p: Props, kind: 'solid' | 'approx' | 'flight' | 'any'): FilterSpecification {
+function pathFilter(p: OverlayOptions, kind: 'solid' | 'approx' | 'flight' | 'any'): FilterSpecification {
   const parts: ExpressionSpecification[] = [];
   if (kind === 'flight') parts.push(['==', ['get', 'f'], 1]);
   else if (kind === 'approx') parts.push(['all', ['==', ['get', 'x'], 1], ['!', ['has', 'f']]] as ExpressionSpecification);
@@ -95,7 +103,7 @@ function pathFilter(p: Props, kind: 'solid' | 'approx' | 'flight' | 'any'): Filt
   return ['all', ...parts] as FilterSpecification;
 }
 
-function addOverlay(map: MLMap, p: Props) {
+function addOverlay(map: MLMap, p: OverlayOptions) {
   const c = palette(p.theme);
   // Routes go above road names (whose halos would otherwise cut gaps into them) but below place labels.
   const firstSymbol = map
@@ -131,8 +139,8 @@ function addOverlay(map: MLMap, p: Props) {
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
         'line-color': activityColor(p.theme),
-        'line-width': LINE_WIDTH,
-        'line-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.3, 7, 0.5, STREET_ZOOM, 0.85, 13, 0.95],
+        'line-width': p.poster ? POSTER_LINE_WIDTH : LINE_WIDTH,
+        'line-opacity': p.poster ? 0.9 : ['interpolate', ['linear'], ['zoom'], 2, 0.3, 7, 0.5, STREET_ZOOM, 0.85, 13, 0.95],
       },
     },
     firstSymbol,
@@ -146,9 +154,9 @@ function addOverlay(map: MLMap, p: Props) {
       layout: { 'line-join': 'round' },
       paint: {
         'line-color': activityColor(p.theme),
-        'line-width': LINE_WIDTH,
+        'line-width': p.poster ? POSTER_LINE_WIDTH : LINE_WIDTH,
         'line-dasharray': [1.5, 2],
-        'line-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.3, STREET_ZOOM, 0.6],
+        'line-opacity': p.poster ? 0.75 : ['interpolate', ['linear'], ['zoom'], 2, 0.3, STREET_ZOOM, 0.6],
       },
     },
     firstSymbol,
@@ -284,7 +292,7 @@ function addOverlay(map: MLMap, p: Props) {
   map.setProjection({ type: p.layers.globe ? 'globe' : 'mercator' });
 }
 
-function applyFilters(map: MLMap, p: Props) {
+function applyFilters(map: MLMap, p: OverlayOptions) {
   if (!map.getLayer('paths')) return;
   map.setFilter('paths', pathFilter(p, 'solid'));
   map.setFilter('paths-casing', pathFilter(p, 'solid'));
@@ -292,7 +300,7 @@ function applyFilters(map: MLMap, p: Props) {
   map.setFilter('flights', pathFilter(p, 'flight'));
 }
 
-function applyVisibility(map: MLMap, p: Props) {
+function applyVisibility(map: MLMap, p: OverlayOptions) {
   const set = (id: string, on: boolean) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   for (const id of ['paths-casing', 'paths', 'paths-approx', 'flights', 'paths-hover']) set(id, p.layers.paths);
   for (const id of ['cities-circle', 'cities-label', 'cities-label-minor']) set(id, p.layers.cities);
@@ -359,6 +367,135 @@ function pathPopup(f: MapGeoJSONFeature): HTMLElement {
   row(root, 'Duration', formatDuration((Number(p.t1) - Number(p.t0)) / 3.6e6));
   if (p.x) root.append(el('div', 'pop-note', p.f ? 'Drawn as a great-circle arc' : 'Approximate route (no GPS detail)'));
   return root;
+}
+
+/* ---------------------------- snapshots ---------------------------- */
+
+export interface SnapshotOptions {
+  theme: Theme;
+  /** Size of the map in CSS pixels; the image is `pixelRatio` times larger. */
+  width: number;
+  height: number;
+  pixelRatio: number;
+  pathsUrl: string | null;
+  cities: FeatureCollection;
+  timeFilter: [number, number] | null;
+  activities: Activity[];
+  showRoutes: boolean;
+  /** [west, south, east, north] to frame; the whole world when null. */
+  bounds: [number, number, number, number] | null;
+  padding: number;
+  /** Caps the zoom, so a poster never shows the streets around someone's home. */
+  maxZoom: number;
+  signal?: AbortSignal;
+}
+
+/**
+ * Resolves true when `event` fires, false after `ms` (or on a map error, with `failOnError`);
+ * rejects if `signal` aborts first.
+ */
+function waitFor(map: MLMap, event: 'style.load' | 'idle', ms: number, signal?: AbortSignal, failOnError = false): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      map.off(event, onEvent);
+      if (failOnError) map.off('error', onError);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const onEvent = () => {
+      cleanup();
+      resolve(true);
+    };
+    const onError = () => {
+      cleanup();
+      resolve(false);
+    };
+    const onAbort = () => {
+      cleanup();
+      reject(signal!.reason ?? new DOMException('Aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve(false);
+    }, ms);
+    map.on(event, onEvent);
+    if (failOnError) map.on('error', onError);
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort);
+  });
+}
+
+/**
+ * Draws the city bubbles and routes on a hidden map of a fixed size, independent of the
+ * user's screen and current view, and returns a copy of the rendered frame.
+ */
+export async function renderMapSnapshot(o: SnapshotOptions): Promise<HTMLCanvasElement> {
+  const container = document.createElement('div');
+  container.setAttribute('aria-hidden', 'true');
+  Object.assign(container.style, {
+    position: 'fixed',
+    left: '-100000px',
+    top: '0',
+    width: `${o.width}px`,
+    height: `${o.height}px`,
+    pointerEvents: 'none',
+  });
+  document.body.append(container);
+
+  let camera: Partial<MapOptions> = { center: [10, 25], zoom: 0 };
+  if (o.bounds) {
+    const [w, s, e, n] = o.bounds;
+    const pad = 0.05;
+    camera = {
+      bounds: w === e && s === n ? [[w - pad, s - pad], [e + pad, n + pad]] : [[w, s], [e, n]],
+      fitBoundsOptions: { padding: o.padding, maxZoom: o.maxZoom },
+    };
+  }
+
+  let map: MLMap | undefined;
+  try {
+    map = new MLMap({
+      container,
+      style: STYLE_URL[o.theme],
+      ...camera,
+      interactive: false,
+      attributionControl: false,
+      pixelRatio: o.pixelRatio,
+      // Labels appear at full opacity at once instead of fading in.
+      fadeDuration: 0,
+      renderWorldCopies: false,
+      // Keeps the frame readable after it has been presented.
+      canvasContextAttributes: { antialias: true, preserveDrawingBuffer: true },
+    });
+
+    // Until the style has loaded, the only errors are the style itself failing to load.
+    if (!(await waitFor(map, 'style.load', 20_000, o.signal, true))) {
+      throw new Error("The basemap didn't load. Check your connection and try again.");
+    }
+    addOverlay(map, {
+      theme: o.theme,
+      pathsUrl: o.pathsUrl,
+      cities: o.cities,
+      places: EMPTY,
+      timeFilter: o.timeFilter,
+      activities: o.activities,
+      layers: { cities: true, paths: o.showRoutes, places: false, globe: false },
+      poster: true,
+    });
+    // Large histories take a while to index. Failed tiles still count as done, so this only
+    // runs out when something hangs, and then whatever has arrived is used.
+    await waitFor(map, 'idle', 60_000, o.signal);
+
+    const src = map.getCanvas();
+    const out = document.createElement('canvas');
+    out.width = src.width;
+    out.height = src.height;
+    out.getContext('2d')!.drawImage(src, 0, 0);
+    return out;
+  } finally {
+    map?.remove();
+    container.remove();
+  }
 }
 
 /* ---------------------------- component ---------------------------- */

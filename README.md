@@ -11,6 +11,11 @@ your whole history on one map.
   transit, boat, flights). Places you stopped at appear as dots (home and work are highlighted).
 - Click a city, place or route for details. Filter by date range or year, and toggle travel modes
   and layers. Light/dark theme, globe projection, works on mobile.
+- **Share a poster:** the **Share** button turns the current date range and travel modes into an
+  image: a 4:5 post (1080 × 1350) or a 9:16 story (1080 × 1920) with the map, totals, top cities
+  and how you got around. It is drawn in the browser on a hidden map that stays zoomed out and
+  leaves out the places you stopped at, so your home and work addresses aren't on it. On phones it
+  opens the share sheet; elsewhere, download the PNG or copy it to the clipboard.
 
 Everything is processed in a Web Worker in your browser — no backend, nothing is uploaded. The only
 network requests are for the basemap tiles (OpenFreeMap) and the app's own static files.

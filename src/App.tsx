@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureCollection } from 'geojson';
 import { MapView, type LayerToggles, type MapMode, type MapViewHandle } from './components/MapView';
+import { PosterDialog } from './components/PosterDialog';
 import { Sidebar } from './components/Sidebar';
 import { Welcome } from './components/Welcome';
 import type { Theme } from './lib/activities';
@@ -65,6 +66,7 @@ export default function App() {
   const [layers, setLayers] = useState<LayerToggles>({ cities: true, places: true, paths: true, globe: true });
   const [mode, setMode] = useState<MapMode>('city');
   const [dragging, setDragging] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
 
   const [themePref, setThemePref] = useState<ThemePref>(() => {
     try {
@@ -164,6 +166,7 @@ export default function App() {
     setData(null);
     setRange(null);
     filesRef.current = [];
+    setPosterOpen(false);
     setStatus('idle');
   };
 
@@ -292,9 +295,26 @@ export default function App() {
             onCity={flyToCity}
             onAddFiles={addFiles}
             onReset={reset}
+            onPoster={() => setPosterOpen(true)}
             themePref={themePref}
             onTheme={cycleTheme}
           />
+          {posterOpen && (
+            <PosterDialog
+              theme={theme}
+              pathsUrl={pathsUrl}
+              citiesFc={view.citiesFc}
+              timeFilter={view.timeFilter}
+              range={range}
+              cities={view.cities}
+              countries={view.countries}
+              daysTracked={view.daysTracked}
+              totals={view.totals}
+              activities={activityList}
+              showRoutes={layers.paths}
+              onClose={() => setPosterOpen(false)}
+            />
+          )}
           <div className="mode-pill" aria-live="polite">
             <span className={`mode-dot ${mode}`} />
             {mode === 'city' ? (
